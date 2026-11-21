@@ -68,4 +68,31 @@ Katalogu dhe veprimet CRUD përdorin gjithmonë PHP/MySQL. Kopertinat janë opsi
 
 Llogaria e zhvilluesit hyn në panel përmes një tokeni bearer që skadon pas 8 orësh; API-ja ruan vetëm hash-in e tokenit. Menaxhimi kërkon autentikim, por katalogu dhe krijimi i porosive mbeten publike, ndaj ky është projekt mësimor dhe jo për përdorim në server publik. Konfigurimi lokal i kredencialeve ruhet te `backend/config.php` dhe përjashtohet nga Git.
 
+## Ruajtja dhe transferimi i databazës
+
+Databaza lokale MySQL nuk transferohet me Git ose duke klonuar projektin. Për të ruajtur librat, porositë, llogaritë e zhvilluesve dhe stokun, krijo një kopje rezervë para se të kalosh në një kompjuter tjetër. Në PowerShell, krijo një kopje të plotë dhe ruaji veçmas skedarët e kopertinave:
+
+```powershell
+$backupDirectory = Join-Path $env:USERPROFILE ("Documents\Biblioteka-Backups\" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $backupDirectory -Force | Out-Null
+$backupPath = Join-Path $backupDirectory 'biblioteka_online.sql'
+& 'C:\xampp\mysql\bin\mysqldump.exe' --single-transaction --routines --triggers --default-character-set=utf8mb4 -u root --result-file=$backupPath biblioteka_online
+if ($LASTEXITCODE -ne 0) { throw 'Krijimi i kopjes rezervë dështoi.' }
+if (Test-Path 'C:\xampp\htdocs\biblioteka-api\uploads') {
+  Copy-Item 'C:\xampp\htdocs\biblioteka-api\uploads' (Join-Path $backupDirectory 'uploads') -Recurse
+}
+```
+
+Nëse MySQL ka fjalëkalim, shto `-p` pas `-u root`; klienti do ta kërkojë atë. Kopja përmban të dhënat e klientëve të porosive dhe llogaritë e zhvilluesve, ndaj mbaje private dhe mos e ngarko në GitHub.
+
+Në kompjuterin e ri:
+
+1. Instalo XAMPP, nis Apache dhe MySQL, vendos backend-in te `C:\xampp\htdocs\biblioteka-api` dhe krijo `config.php` nga `config.example.php`.
+2. Nëse databaza `biblioteka_online` nuk ekziston, krijoje bosh në phpMyAdmin me charset `utf8mb4` dhe collation `utf8mb4_unicode_ci`. Nëse ekziston dhe ka të dhëna që duhen ruajtur, mos e mbishkruaj; eksportoje fillimisht ose krijo një databazë të re bosh dhe vendos emrin e saj te `config.php`.
+3. Zgjidh databazën bosh në phpMyAdmin dhe përdor **Import** për të ngarkuar `biblioteka_online.sql` nga kopja rezervë. Kur rikthen kopjen rezervë, mos importo edhe `schema.sql`: kopja rezervë përmban strukturën dhe të dhënat.
+4. Nëse kopja përmban dosjen `uploads`, kopjoje te `C:\xampp\htdocs\biblioteka-api\uploads`.
+5. Testo `http://localhost/biblioteka-api/api.php?resource=books`; duhet të shfaqen librat e ruajtur.
+
+Kjo është kopje/rikthim në një moment të caktuar, jo sinkronizim automatik. Që disa pajisje të shohin të njëjtat ndryshime menjëherë, PHP API-ja dhe MySQL duhet të jenë në një host të përbashkët; çdo pajisje duhet të përdorë URL-në e asaj API-je. Kjo kërkon hostim dhe konfigurim shtesë dhe nuk është aktivizuar nga ky projekt.
+
 Ky është projekt mësimor: blerja nuk kryen pagesë online dhe API-ja publike nuk ka autentikim, ndaj nuk është për përdorim real.
